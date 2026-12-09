@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find the line of best fit</title>
+<style>
+  :root {
+    --navy: #000f46;
+    --blue: #46C8F0;
+    --sage: #ABC1A7;
+    --grey: #C8C8C8;
+    --text: #1d1d1d;
+    --muted: #5a5a5a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #ffffff; }
+  body {
+    font-family: "Source Sans Pro", "Source Sans 3", Arial, Helvetica, sans-serif;
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.45;
+    padding: 16px;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  .instructions { margin: 0 0 12px; }
+  .layout { display: flex; gap: 24px; align-items: flex-start; }
+  .plot { flex: 3 1 0; min-width: 0; }
+  .panel { flex: 2 1 0; min-width: 240px; }
+  svg { width: 100%; height: auto; display: block; touch-action: none; user-select: none; }
+  .axis line, .axis path { stroke: #8a8a8a; }
+  .axis text { fill: var(--muted); font-size: 12px; }
+  .axis-title { fill: var(--text); font-size: 13px; font-weight: 600; }
+  .gridline { stroke: #eeeeee; }
+  .point { fill: var(--navy); fill-opacity: 0.75; }
+  .resid { stroke: #e0007a; stroke-width: 1.2; stroke-dasharray: 3 3; opacity: 0.8; }
+  .user-line { stroke: var(--blue); stroke-width: 3.5; }
+  .best-line { stroke: var(--navy); stroke-width: 2.5; stroke-dasharray: 8 5; }
+  .handle { fill: #ffffff; stroke: var(--blue); stroke-width: 3; cursor: grab; }
+  .handle:active { cursor: grabbing; }
+  .handle-hit { fill: transparent; cursor: grab; }
+  .caption { font-size: 13px; color: var(--muted); margin-top: 4px; text-align: center; font-style: italic; }
+
+  .card {
+    border-left: 6px solid var(--blue);
+    border-radius: 0.5rem;
+    background: #EDFAFE70;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+  }
+  .label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0; }
+  .mse { font-size: 34px; font-weight: 700; color: var(--navy); margin: 2px 0 6px; }
+  .bar { height: 10px; background: #e9eef3; border-radius: 5px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--blue); width: 50%; transition: width 0.1s linear; }
+  .bar-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .equation { font-size: 15px; margin: 10px 0 0; }
+  .equation strong { color: var(--navy); }
+
+  .control { margin-bottom: 12px; }
+  .control label { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; }
+  .control output { font-weight: 400; color: var(--muted); }
+  input[type="range"] { width: 100%; accent-color: var(--navy); }
+
+  .buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  button {
+    font: inherit;
+    font-size: 15px;
+    padding: 8px 14px;
+    border-radius: 4px;
+    border: 2px solid var(--navy);
+    background: #ffffff;
+    color: var(--navy);
+    cursor: pointer;
+  }
+  button.primary { background: var(--navy); color: #ffffff; }
+  button:focus-visible, input:focus-visible, .handle:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+  .best-card {
+    border-left: 6px solid var(--sage);
+    border-radius: 0.5rem;
+    background: #F7F9F6;
+    padding: 12px 16px;
+    margin-top: 16px;
+    display: none;
+  }
+  .best-card.show { display: block; }
+  .best-card p { margin: 0 0 6px; }
+  .best-card p:last-child { margin-bottom: 0; }
+  .toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 4px 0 12px; }
+
+  @media (max-width: 720px) {
+    .layout { flex-direction: column; }
+    .panel { width: 100%; }
+    .mse { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="instructions"><strong>Drag the two handles</strong> (or use the sliders) to move the line. The dashed lines show the distance between the line and each point. Try to make the error as small as possible.</p>
+
+  <div class="layout">
+    <div class="plot">
+      <svg id="chart" viewBox="0 0 620 440" role="img" aria-labelledby="chartTitle chartDesc">
+        <title id="chartTitle">Scatter plot of heart rate against respiratory rate with a movable line</title>
+        <desc id="chartDesc">Forty patients are plotted with heart rate on the horizontal axis and respiratory rate on the vertical axis. A line can be moved to fit the points, and the error updates as it moves.</desc>
+        <g id="grid"></g>
+        <g id="axes" class="axis"></g>
+        <g id="resids"></g>
+        <g id="points"></g>
+        <line id="bestLine" class="best-line" style="display:none"></line>
+        <line id="userLine" class="user-line"></line>
+        <g id="handles"></g>
+      </svg>
+      <p class="caption">Illustrative data based on the heart rate and respiratory rate example</p>
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <p class="label">Error (mean squared error)</p>
+        <p class="mse" id="mseValue" aria-live="polite">–</p>
+        <div class="bar" aria-hidden="true"><span id="mseBar"></span></div>
+        <div class="bar-labels" aria-hidden="true"><span>Smaller error</span><span>Larger error</span></div>
+        <p class="equation">Your line: <strong id="eqText">–</strong></p>
+      </div>
+
+      <div class="control">
+        <label for="slopeInput">Gradient (a) <output id="slopeOut"></output></label>
+        <input type="range" id="slopeInput" min="-0.3" max="0.6" step="0.01">
+      </div>
+      <div class="control">
+        <label for="interceptInput">Intercept (b) <output id="interceptOut"></output></label>
+        <input type="range" id="interceptInput" min="-30" max="45" step="0.1">
+      </div>
+
+      <label class="toggle"><input type="checkbox" id="residToggle" checked> Show distances to the line</label>
+
+      <div class="buttons">
+        <button type="button" class="primary" id="bestBtn">Show line of best fit</button>
+        <button type="button" id="resetBtn">Reset</button>
+      </div>
+
+      <div class="best-card" id="bestCard" aria-live="polite">
+        <p><strong>Line of best fit:</strong> <span id="bestEq"></span></p>
+        <p><strong>Smallest possible error:</strong> <span id="bestMse"></span></p>
+        <p>Even the best line doesn't pass through every point, so the error never reaches zero.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var data = [[72,17],[114,22],[119,24],[88,21],[73,26],[79,13],[86,11],[71,18],[123,30],[92,20],[104,14],[97,19],[106,20],[89,14],[77,22],[109,26],[80,15],[74,21],[105,22],[73,24],[71,21],[113,33],[97,22],[81,23],[79,17],[66,17],[106,27],[93,23],[103,24],[108,26],[80,19],[108,21],[95,23],[97,22],[63,18],[99,22],[83,22],[79,19],[89,14],[80,22]];
+
+  var W = 620, H = 440, m = { l: 62, r: 20, t: 16, b: 56 };
+  var xMin = 55, xMax = 130, yMin = 5, yMax = 40;
+  var hx = [60, 125];              // heart rates where the handles sit
+  var start = { a: 0, b: 30 };
+  var NS = "http://www.w3.org/2000/svg";
+
+  function sx(x) { return m.l + (x - xMin) / (xMax - xMin) * (W - m.l - m.r); }
+  function sy(y) { return H - m.b - (y - yMin) / (yMax - yMin) * (H - m.t - m.b); }
+  function invY(py) { return yMin + (H - m.b - py) / (H - m.t - m.b) * (yMax - yMin); }
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  // Least squares line of best fit
+  var n = data.length, mx = 0, my = 0;
+  data.forEach(function (d) { mx += d[0]; my += d[1]; });
+  mx /= n; my /= n;
+  var sxy = 0, sxx = 0;
+  data.forEach(function (d) { sxy += (d[0] - mx) * (d[1] - my); sxx += (d[0] - mx) * (d[0] - mx); });
+  var bestA = sxy / sxx, bestB = my - bestA * mx;
+
+  function mse(a, b) {
+    var s = 0;
+    data.forEach(function (d) { var e = d[1] - (a * d[0] + b); s += e * e; });
+    return s / n;
+  }
+  var bestMSE = mse(bestA, bestB);
+  var startMSE = mse(start.a, start.b);
+
+  // Grid and axes
+  var grid = document.getElementById("grid"), axes = document.getElementById("axes");
+  for (var x = 60; x <= 130; x += 10) {
+    el("line", { x1: sx(x), x2: sx(x), y1: sy(yMin), y2: sy(yMax), "class": "gridline" }, grid);
+    el("line", { x1: sx(x), x2: sx(x), y1: sy(yMin), y2: sy(yMin) + 5 }, axes);
+    el("text", { x: sx(x), y: sy(yMin) + 20, "text-anchor": "middle" }, axes).textContent = x;
+  }
+  for (var y = 5; y <= 40; y += 5) {
+    el("line", { x1: sx(xMin), x2: sx(xMax), y1: sy(y), y2: sy(y), "class": "gridline" }, grid);
+    el("line", { x1: sx(xMin) - 5, x2: sx(xMin), y1: sy(y), y2: sy(y) }, axes);
+    el("text", { x: sx(xMin) - 9, y: sy(y) + 4, "text-anchor": "end" }, axes).textContent = y;
+  }
+  el("line", { x1: sx(xMin), x2: sx(xMax), y1: sy(yMin), y2: sy(yMin) }, axes);
+  el("line", { x1: sx(xMin), x2: sx(xMin), y1: sy(yMin), y2: sy(yMax) }, axes);
+  el("text", { x: (sx(xMin) + sx(xMax)) / 2, y: H - 12, "text-anchor": "middle", "class": "axis-title" }, axes).textContent = "Heart rate (beats per minute)";
+  var yt = el("text", { x: 0, y: 0, "text-anchor": "middle", "class": "axis-title", transform: "translate(16," + ((sy(yMin) + sy(yMax)) / 2) + ") rotate(-90)" }, axes);
+  yt.textContent = "Respiratory rate (breaths per minute)";
+
+  // Points and residual lines
+  var resG = document.getElementById("resids"), ptG = document.getElementById("points");
+  var resLines = data.map(function (d) {
+    el("circle", { cx: sx(d[0]), cy: sy(d[1]), r: 5, "class": "point" }, ptG);
+    return el("line", { x1: sx(d[0]), x2: sx(d[0]), "class": "resid" }, resG);
+  });
+
+  // Line and handles
+  var userLine = document.getElementById("userLine");
+  var bestLine = document.getElementById("bestLine");
+  var hG = document.getElementById("handles");
+  var handles = hx.map(function (hxv, i) {
+    var g = el("g", { tabindex: "0", role: "slider", "aria-label": "Line handle at heart rate " + hxv + ". Use the up and down arrow keys to move." }, hG);
+    var hit = el("circle", { cx: sx(hxv), r: 18, "class": "handle-hit" }, g);
+    var c = el("circle", { cx: sx(hxv), r: 9, "class": "handle" }, g);
+    return { g: g, hit: hit, c: c, x: hxv };
+  });
+
+  var slopeIn = document.getElementById("slopeInput"), interIn = document.getElementById("interceptInput");
+  var slopeOut = document.getElementById("slopeOut"), interOut = document.getElementById("interceptOut");
+  var mseVal = document.getElementById("mseValue"), mseBar = document.getElementById("mseBar");
+  var eqText = document.getElementById("eqText"), residToggle = document.getElementById("residToggle");
+
+  var state = { a: start.a, b: start.b };
+
+  function fmt(v, d) { return (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d); }
+  function eq(a, b) {
+    var sign = b < 0 ? " − " : " + ";
+    return "RR = " + fmt(a, 2) + " × HR" + sign + fmt(Math.abs(b), 2);
+  }
+
+  function render() {
+    var a = state.a, b = state.b;
+    userLine.setAttribute("x1", sx(xMin)); userLine.setAttribute("x2", sx(xMax));
+    userLine.setAttribute("y1", sy(a * xMin + b)); userLine.setAttribute("y2", sy(a * xMax + b));
+    handles.forEach(function (h) {
+      var yv = a * h.x + b;
+      h.c.setAttribute("cy", sy(yv)); h.hit.setAttribute("cy", sy(yv));
+      h.g.setAttribute("aria-valuenow", fmt(yv, 1));
+      h.g.setAttribute("aria-valuetext", "Respiratory rate " + fmt(yv, 1));
+    });
+    var show = residToggle.checked;
+    data.forEach(function (d, i) {
+      var l = resLines[i];
+      l.style.display = show ? "" : "none";
+      l.setAttribute("y1", sy(d[1]));
+      l.setAttribute("y2", sy(clamp(a * d[0] + b, yMin - 50, yMax + 50)));
+    });
+    var e = mse(a, b);
+    mseVal.textContent = fmt(e, 1);
+    var frac = (Math.log(e) - Math.log(bestMSE)) / (Math.log(Math.max(startMSE, bestMSE * 20)) - Math.log(bestMSE));
+    mseBar.style.width = (4 + 96 * clamp(frac, 0, 1)) + "%";
+    eqText.textContent = eq(a, b);
+    slopeIn.value = a; interIn.value = b;
+    slopeOut.textContent = fmt(a, 2); interOut.textContent = fmt(b, 1);
+  }
+
+  // Set the line from the two handle heights
+  function setFromHandles(y0, y1) {
+    state.a = (y1 - y0) / (hx[1] - hx[0]);
+    state.b = y0 - state.a * hx[0];
+    render();
+  }
+
+  // Dragging
+  var svg = document.getElementById("chart"), dragging = null;
+  function svgY(evt) {
+    var pt = svg.createSVGPoint();
+    pt.x = evt.clientX; pt.y = evt.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse()).y;
+  }
+  handles.forEach(function (h, i) {
+    h.g.addEventListener("pointerdown", function (evt) {
+      dragging = i; h.g.setPointerCapture(evt.pointerId); evt.preventDefault();
+    });
+    h.g.addEventListener("pointermove", function (evt) {
+      if (dragging !== i) return;
+      var yv = clamp(invY(svgY(evt)), yMin, yMax);
+      var other = state.a * hx[1 - i] + state.b;
+      if (i === 0) setFromHandles(yv, other); else setFromHandles(other, yv);
+    });
+    ["pointerup", "pointercancel"].forEach(function (t) {
+      h.g.addEventListener(t, function () { dragging = null; });
+    });
+    h.g.addEventListener("keydown", function (evt) {
+      var step = evt.shiftKey ? 2 : 0.5, d = 0;
+      if (evt.key === "ArrowUp") d = step; else if (evt.key === "ArrowDown") d = -step; else return;
+      evt.preventDefault();
+      var y0 = state.a * hx[0] + state.b, y1 = state.a * hx[1] + state.b;
+      if (i === 0) y0 = clamp(y0 + d, yMin, yMax); else y1 = clamp(y1 + d, yMin, yMax);
+      setFromHandles(y0, y1);
+    });
+  });
+
+  slopeIn.addEventListener("input", function () { state.a = parseFloat(slopeIn.value); render(); });
+  interIn.addEventListener("input", function () { state.b = parseFloat(interIn.value); render(); });
+  residToggle.addEventListener("change", render);
+
+  var bestBtn = document.getElementById("bestBtn"), bestCard = document.getElementById("bestCard");
+  bestLine.setAttribute("x1", sx(xMin)); bestLine.setAttribute("x2", sx(xMax));
+  bestLine.setAttribute("y1", sy(bestA * xMin + bestB)); bestLine.setAttribute("y2", sy(bestA * xMax + bestB));
+  document.getElementById("bestEq").textContent = eq(bestA, bestB);
+  document.getElementById("bestMse").textContent = fmt(bestMSE, 1);
+
+  bestBtn.addEventListener("click", function () {
+    var on = bestLine.style.display === "none";
+    bestLine.style.display = on ? "" : "none";
+    bestCard.classList.toggle("show", on);
+    bestBtn.textContent = on ? "Hide line of best fit" : "Show line of best fit";
+  });
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    state.a = start.a; state.b = start.b;
+    bestLine.style.display = "none"; bestCard.classList.remove("show");
+    bestBtn.textContent = "Show line of best fit";
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
