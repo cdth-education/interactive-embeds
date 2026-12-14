@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Programme logic for the AI scribe</title>
+<meta name="claude:search" content="A drag and drop sorting activity for an AI scribe programme logic model. Six stages from inputs to long-term impact are listed in order, and learners drag the matching example into each stage, then check their answers.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap">
+<style>
+:root{
+  --bg:#F7F9F6; --ink:#1d2433; --muted:#5b6470; --line:#d6dcd4;
+  --blue:#9fbfe0; --green:#a9cbb0; --navy:#0b1f4b;
+  --ok:#2e7d4f; --ok-l:#e6f3ea; --bad:#b5432f; --bad-l:#fbe9e5;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{overflow-x:hidden}
+body{font-family:"Lato",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:17px;line-height:1.45;color:var(--ink);background:var(--bg)}
+h1,h2,b{font-weight:400}
+.wrap{max-width:1100px;margin:0 auto;padding:20px}
+h1{font-size:22px;margin-bottom:4px}
+.instr{color:var(--muted);font-size:16px;margin-bottom:16px}
+
+.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:24px;align-items:start}
+
+/* Stages */
+.stages{display:flex;flex-direction:column}
+.stage{background:#fff;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:10px;padding:12px 14px}
+.stage.out{border-left-color:var(--green)}
+.stage .name{font-size:15px;color:var(--muted);text-align:center;margin-bottom:8px}
+.zone{min-height:54px;border:2px dashed #c9d1c6;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:6px;transition:background .15s,border-color .15s}
+.zone .ph{font-size:14.5px;color:#9aa39a}
+.zone.over,.zone.target{border-color:var(--navy);background:#eef2f8}
+.zone.filled{border-style:solid;border-color:transparent;padding:0}
+.zone.ok{border:2px solid var(--ok);background:var(--ok-l)}
+.zone.bad{border:2px solid var(--bad);background:var(--bad-l)}
+.arrow{text-align:center;color:#8a948a;font-size:18px;line-height:1;padding:5px 0}
+
+/* Cards */
+.bankwrap{position:sticky;top:12px}
+.bank-h{font-size:16px;color:var(--muted);margin-bottom:8px}
+.bank{display:flex;flex-direction:column;gap:10px;min-height:60px;padding:10px;border-radius:10px;border:2px dashed transparent;transition:border-color .15s,background .15s}
+.bank.over{border-color:var(--navy);background:#eef2f8}
+.bank .empty{font-size:15px;color:var(--muted);text-align:center;padding:10px}
+.card{background:#fff;border:1.5px solid #b9c3b6;border-radius:8px;padding:10px 12px;font-size:16.5px;cursor:grab;touch-action:none;user-select:none;width:100%;text-align:center;transition:box-shadow .15s,border-color .15s}
+.card:hover{border-color:var(--navy)}
+.card:focus-visible{outline:3px solid #4c8bf5;outline-offset:2px}
+.card.sel{border-color:var(--navy);box-shadow:0 0 0 3px rgba(11,31,75,.18)}
+.card.dragging{opacity:.35}
+.zone .card{border-color:transparent;background:transparent}
+.zone.ok .card,.zone.bad .card{cursor:default}
+.ghost{position:fixed;z-index:50;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.18);border-color:var(--navy);transform:rotate(-1.5deg)}
+.mark{font-size:14px;display:block;margin-top:4px}
+.zone.ok .mark{color:var(--ok)}
+.zone.bad .mark{color:var(--bad)}
+
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.btn{font:inherit;font-size:16px;padding:11px 18px;border-radius:9px;border:1px solid #b9c3b6;background:#fff;color:var(--ink);cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--navy)}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.result{font-size:16px;margin-top:10px;min-height:24px}
+.result.ok{color:var(--ok)} .result.bad{color:var(--bad)}
+.note{font-size:14.5px;color:var(--muted);margin-top:14px}
+
+@media (max-width:760px){
+  .layout{grid-template-columns:1fr}
+  .bankwrap{position:static;order:-1}
+  .wrap{padding:12px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Programme logic for the AI scribe</h1>
+  <p class="instr">Drag each example into the stage it belongs to. You can also select an example, then select a stage.</p>
+
+  <div class="layout">
+    <div>
+      <div class="stages" id="stages"></div>
+      <p class="note">Each arrow represents an expected relationship, not an established causal effect.</p>
+    </div>
+    <div class="bankwrap">
+      <div class="bank-h">Examples</div>
+      <div class="bank" id="bank"></div>
+      <div class="actions">
+        <button class="btn primary" id="check" disabled>Check answers</button>
+        <button class="btn" id="reset">Start again</button>
+      </div>
+      <div class="result" id="result" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const STAGES = [
+  {name:'Inputs', ex:'AI scribe software, licences, EHR integration, clinician training and IT support'},
+  {name:'Activities', ex:'Capture clinical conversations, generate draft notes, review and correct documentation'},
+  {name:'Outputs', ex:'AI-assisted encounters, generated notes and trained clinicians'},
+  {name:'Short-term outcomes', ex:'Reduced manual documentation, maintained or improved note quality', out:true},
+  {name:'Intermediate outcomes', ex:'Reduced after-hours work, improved clinician experience', out:true},
+  {name:'Long-term impact', ex:'Improved workforce wellbeing and more efficient healthcare delivery', out:true}
+];
+const N = STAGES.length;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+
+let place = [];      // place[stage] = card index or null
+let bankOrder = [];  // card indexes in the bank
+let checked = {};    // stage -> true/false after checking
+let selected = null;
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+function reset(){
+  place = Array(N).fill(null);
+  do { bankOrder = shuffle([...Array(N).keys()]); } while(bankOrder.every((v,i)=>v===i));
+  checked = {}; selected = null; $('result').textContent=''; $('result').className='result';
+  render();
+}
+
+const cardHTML = i => `<div class="card ${selected===i?'sel':''}" tabindex="0" role="button" data-card="${i}" aria-pressed="${selected===i}">${esc(STAGES[i].ex)}</div>`;
+
+function render(){
+  $('stages').innerHTML = STAGES.map((s,i)=>{
+    const c = place[i], st = checked[i];
+    const cls = c===null ? '' : 'filled' + (st===true?' ok':st===false?' bad':'');
+    const inner = c===null ? `<span class="ph">Drop an example here</span>`
+      : (st===undefined ? cardHTML(c) : `<div class="card" data-locked="1">${esc(STAGES[c].ex)}<span class="mark">${st?'✓ Correct':'✗ Not quite'}</span></div>`);
+    return `${i?'<div class="arrow" aria-hidden="true">↓</div>':''}
+      <div class="stage ${s.out?'out':''}"><div class="name">${s.name}</div>
+      <div class="zone ${cls} ${selected!==null&&st===undefined?'target':''}" data-zone="${i}" tabindex="${selected!==null?0:-1}" aria-label="${s.name}">${inner}</div></div>`;
+  }).join('');
+  $('bank').innerHTML = bankOrder.length ? bankOrder.map(cardHTML).join('') : `<div class="empty">All examples placed.</div>`;
+  const anyChecked = Object.keys(checked).length>0;
+  $('check').disabled = place.some(p=>p===null) || anyChecked;
+  $('check').textContent = anyChecked && Object.values(checked).some(v=>!v) ? 'Check answers' : 'Check answers';
+}
+
+function removeCard(i){
+  bankOrder = bankOrder.filter(c=>c!==i);
+  const s = place.indexOf(i); if(s>-1) place[s] = null;
+}
+function toZone(card, z){
+  if(checked[z]!==undefined) return;
+  const from = place.indexOf(card);
+  const existing = place[z];
+  removeCard(card);
+  if(existing!==null && existing!==card){
+    if(from>-1) place[from] = existing; else bankOrder.push(existing);
+  }
+  place[z] = card;
+}
+function toBank(card){
+  if(bankOrder.includes(card)) return;
+  removeCard(card); bankOrder.push(card);
+}
+
+/* Pointer drag */
+let drag = null;
+document.addEventListener('pointerdown', e=>{
+  const el = e.target.closest('.card[data-card]');
+  if(!el || e.button!==0) return;
+  drag = {card:+el.dataset.card, el, x:e.clientX, y:e.clientY, moved:false, ghost:null, ox:0, oy:0};
+});
+document.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  if(!drag.moved && Math.hypot(e.clientX-drag.x, e.clientY-drag.y) < 6) return;
+  if(!drag.moved){
+    drag.moved = true;
+    const r = drag.el.getBoundingClientRect();
+    drag.ox = drag.x - r.left; drag.oy = drag.y - r.top;
+    const g = drag.el.cloneNode(true); g.classList.add('ghost'); g.classList.remove('sel');
+    g.style.width = r.width+'px'; document.body.appendChild(g); drag.ghost = g;
+    drag.el.classList.add('dragging');
+    selected = null;
+  }
+  e.preventDefault();
+  drag.py = e.clientY; drag.px = e.clientX;
+  if(!drag.raf) drag.raf = requestAnimationFrame(autoScroll);
+  drag.ghost.style.left = (e.clientX-drag.ox)+'px'; drag.ghost.style.top = (e.clientY-drag.oy)+'px';
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));
+  const z = under && under.closest('.zone, .bank');
+  if(z && !(z.classList.contains('ok')||z.classList.contains('bad'))) z.classList.add('over');
+});
+document.addEventListener('pointerup', e=>{
+  if(!drag) return;
+  const d = drag; drag = null;
+  if(!d.moved){ select(d.card); return; }
+  d.ghost.remove();
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const z = under && under.closest('.zone');
+  if(z) toZone(d.card, +z.dataset.zone);
+  else if(under && under.closest('.bank')) toBank(d.card);
+  render();
+});
+document.addEventListener('pointercancel', ()=>{ if(drag&&drag.ghost) drag.ghost.remove(); drag=null; render(); });
+
+function autoScroll(){
+  if(!drag || !drag.moved){ if(drag) drag.raf = null; return; }
+  const edge = 70, y = drag.py; let dy = 0;
+  if(y < edge) dy = -Math.ceil((edge - y)/5);
+  else if(y > innerHeight - edge) dy = Math.ceil((y - (innerHeight - edge))/5);
+  if(dy) window.scrollBy(0, dy);
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+
+/* Click / keyboard: select a card, then a stage */
+function select(i){ selected = selected===i ? null : i; render(); }
+document.addEventListener('click', e=>{
+  if(selected===null) return;
+  if(e.target.closest('.card[data-card]')) return;
+  const z = e.target.closest('.zone');
+  if(z){ toZone(selected, +z.dataset.zone); selected=null; render(); return; }
+  if(e.target.closest('.bank')){ toBank(selected); selected=null; render(); }
+});
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Enter' && e.key!==' ') return;
+  const c = e.target.closest('.card[data-card]');
+  if(c){ e.preventDefault(); select(+c.dataset.card); setTimeout(()=>{const z=document.querySelector('.zone.target');if(z)z.focus();},0); return; }
+  const z = e.target.closest('.zone');
+  if(z && selected!==null){ e.preventDefault(); toZone(selected, +z.dataset.zone); selected=null; render(); }
+});
+
+$('check').addEventListener('click', ()=>{
+  let right = 0;
+  checked = {};
+  place.forEach((c,i)=>{ checked[i] = c===i; if(c===i) right++; });
+  const r = $('result');
+  if(right===N){ r.textContent = 'All correct. Well done!'; r.className='result ok'; render(); return; }
+  r.textContent = `${right} of ${N} correct. The incorrect examples go back to the list so you can try again.`;
+  r.className='result bad';
+  render();
+  setTimeout(()=>{
+    place.forEach((c,i)=>{ if(c!==i && c!==null){ place[i]=null; bankOrder.push(c); delete checked[i]; } });
+    Object.keys(checked).forEach(k=>{ if(!checked[k]) delete checked[k]; });
+    const keep = {}; place.forEach((c,i)=>{ if(c===i) keep[i]=true; });
+    checked = keep;
+    render();
+  }, 1600);
+});
+// Re-enable check once every stage is filled again after a retry
+const _render = render;
+render = function(){ _render(); $('check').disabled = place.some(p=>p===null) || (Object.keys(checked).length===N); };
+
+$('reset').addEventListener('click', reset);
+reset();
+}
+</script>
+</body>
+</html>
