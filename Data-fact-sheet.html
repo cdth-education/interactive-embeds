@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data collection and analysis fact sheet</title>
+<meta name="claude:search" content="A clickable fact sheet on data collection and analysis for a healthcare evaluation. Icon buttons open pop-ups on the data collection plan, analysis plan, missing data and testing the robustness of findings, with tables.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap">
+<style>
+:root{
+  --bg:#F7F9F6; --ink:#1d2433; --muted:#5b6470; --line:#d6dcd4;
+  --f0:#2c4a6e; --f1:#1f7a6e;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{overflow-x:hidden}
+body{font-family:"Lato",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:17px;line-height:1.5;color:var(--ink);background:var(--bg)}
+h2,h3,th{font-weight:400}
+.wrap{max-width:1180px;margin:0 auto;padding:20px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.top p{font-size:17px;color:var(--muted)}
+.count{font-size:15px;color:var(--muted)}
+
+/* Board */
+.board{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+.fam{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.fam-h{padding:14px 16px;color:#fff;min-height:82px;display:flex;align-items:center}
+.fam-h h2{font-size:19px;line-height:1.25}
+.spots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 16px 16px}
+.spot{font:inherit;display:flex;align-items:center;gap:12px;background:none;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left;color:var(--ink);transition:border-color .15s,background .15s,transform .15s}
+.spot:hover{border-color:var(--c);background:#fafbfa;transform:translateY(-1px)}
+.spot:focus-visible{outline:3px solid #4c8bf5;outline-offset:2px}
+.badge{position:relative;flex:none;width:58px;height:58px;border-radius:50%;background:var(--c);display:flex;align-items:center;justify-content:center;color:#fff}
+.badge svg{width:52%;height:52%}
+.badge::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2.5px solid var(--c);opacity:0;animation:ping 2.2s ease-out infinite}
+.spot.seen .badge::after{display:none}
+@keyframes ping{0%{transform:scale(.85);opacity:.7}80%,100%{transform:scale(1.25);opacity:0}}
+.tick{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--c);color:var(--c);font-size:13px;display:none;align-items:center;justify-content:center;line-height:1}
+.spot.seen .tick{display:flex}
+.spot .lbl{font-size:16px;line-height:1.3}
+
+/* Pop-up */
+.overlay{position:fixed;inset:0;background:rgba(20,28,40,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.overlay.open{display:flex}
+.panel{background:#fff;border-radius:14px;max-width:940px;width:100%;max-height:min(calc(100vh - 32px),700px);max-height:min(calc(100dvh - 32px),700px);display:flex;flex-direction:column;overflow:hidden;animation:rise .25s ease}
+@keyframes rise{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+.p-h{display:flex;align-items:center;gap:14px;padding:12px 18px;color:#fff;flex:none}
+.p-h .badge{width:46px;height:46px;background:rgba(255,255,255,.18)}
+.p-h .badge::after{display:none}
+.p-h .fam-n{font-size:14px;opacity:.85}
+.p-h h3{font-size:22px;line-height:1.2}
+.close{margin-left:auto;font:inherit;font-size:26px;line-height:1;width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,255,255,.15);color:#fff;cursor:pointer;flex:none}
+.close:hover{background:rgba(255,255,255,.28)}
+.close:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.p-b{overflow-y:auto;padding:20px 24px 24px}
+.p-b p{margin-bottom:14px;max-width:80ch}
+.p-b p:last-child{margin-bottom:0}
+.p-b h3{font-size:19px;color:var(--c);margin:22px 0 8px}
+.p-b ul{margin:0 0 14px 1.2em}
+.p-b li{margin-bottom:6px}
+.p-b li::marker{color:var(--c)}
+.tw{overflow-x:auto;margin:4px 0 18px;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:15.5px}
+th{text-align:left;background:var(--c);color:#fff;padding:10px 12px;vertical-align:bottom}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even) td{background:#f6f8f7}
+td:first-child{color:var(--ink)}
+
+@media (max-width:760px){
+  .board{grid-template-columns:1fr}
+  .fam-h{min-height:0}
+  .spots{grid-template-columns:1fr}
+}
+@media (max-width:600px){
+  .wrap{padding:12px}
+  .overlay{padding:0}
+  .panel{border-radius:0;max-height:none;height:100vh;height:100dvh;max-width:none}
+  .p-h h3{font-size:19px}
+  .p-h .fam-n{font-size:13px}
+  .p-b{padding:16px}
+  table{font-size:14.5px}
+  .tw table{min-width:520px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <p>Select a topic to explore it.</p>
+    <span class="count" id="count" aria-live="polite"></span>
+  </div>
+  <div class="board" id="board"></div>
+</div>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="ptitle">
+  <div class="panel" id="panel"></div>
+</div>
+
+<script>
+{
+const S = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  users: S('<circle cx="9" cy="7" r="3.5"/><path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3a4.5 4.5 0 0 1 4.5 4.5V20"/><path d="M16 3.6a3.5 3.5 0 0 1 0 6.8"/><path d="M21 20v-1.5a4.5 4.5 0 0 0-3-4.2"/>'),
+  shield: S('<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M12 8v4.5"/><path d="M12 16h.01"/>'),
+  clipboard: S('<path d="M9 4H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/><path d="M9 11h6M9 15h6M9 19h3"/>'),
+  chart: S('<path d="M4 20V4"/><path d="M4 20h16"/><path d="M7 15l4-4 3 3 5-6"/><path d="M15.5 8H19v3.5"/>'),
+  puzzle: S('<path d="M4 7h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H4v-3a2 2 0 1 0 0-4z"/><path d="M17.5 4.5l3 3M20.5 4.5l-3 3"/>'),
+  sliders: S('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>')
+};
+const FAMS = [{"name": "Data collection and analysis", "c": "var(--f1)"}];
+const SECS = [{"fam": 0, "title": "Developing the data collection plan", "icon": "clipboard", "html": "<p>The data collection plan operationalises the measurement framework. Each measure should have a clear definition, source, collection method, timing and responsible person.<\/p>\n<p>For example:<\/p>\n<div class=\"tw\"><table>\n<thead>\n<tr>\n<th>Component<\/th>\n<th>Specification<\/th>\n<\/tr>\n<\/thead>\n<tbody>\n<tr>\n<td>Evaluation question<\/td>\n<td>The question this measure will help answer.<\/td>\n<\/tr>\n<tr>\n<td>Outcome<\/td>\n<td>What will be measured, and per which unit (for example, per eligible encounter).<\/td>\n<\/tr>\n<tr>\n<td>Operational definition<\/td>\n<td>Exactly what is counted or timed, including relevant activity outside routine systems.<\/td>\n<\/tr>\n<tr>\n<td>Data source<\/td>\n<td>Routine system data, supplemented where needed by sampled direct observation.<\/td>\n<\/tr>\n<tr>\n<td>Population<\/td>\n<td>Eligible participants and units in participating sites.<\/td>\n<\/tr>\n<tr>\n<td>Timing<\/td>\n<td>Prospective baseline and predefined follow-up periods.<\/td>\n<\/tr>\n<tr>\n<td>Collection responsibility<\/td>\n<td>Named evaluation staff and trained data collectors.<\/td>\n<\/tr>\n<tr>\n<td>Quality assurance<\/td>\n<td>Consistent definitions, data collector training and verification of data completeness.<\/td>\n<\/tr>\n<\/tbody>\n<\/table><\/div>\n<p>Comparable definitions and collection procedures should be applied across the intervention and comparison conditions. The plan should also establish how measurement changes, missing observations and deviations from intended procedures will be documented.<\/p>"}, {"fam": 0, "title": "Developing an analysis plan", "icon": "chart", "html": "<p>An analysis plan describes how collected information will be transformed into evidence addressing the evaluation questions. It should be developed before the main outcome data are examined, helping reduce the risk of selecting analytical approaches solely because they produce favourable findings.<\/p>\n<p>For this Sprint, you are not expected to conduct advanced statistical analyses. However, you should be able to identify the type of analysis required and understand how it relates to the evaluation design.<\/p>\n<div class=\"tw\"><table>\n<thead>\n<tr>\n<th>Evaluation question<\/th>\n<th>Potential analytical approach<\/th>\n<\/tr>\n<\/thead>\n<tbody>\n<tr>\n<td>What proportion of eligible people use the intervention?<\/td>\n<td>Descriptive analysis of adoption and utilisation.<\/td>\n<\/tr>\n<tr>\n<td>Has the outcome changed?<\/td>\n<td>Comparison of baseline and follow-up outcomes.<\/td>\n<\/tr>\n<tr>\n<td>Has the outcome changed relative to comparison sites?<\/td>\n<td>Design-appropriate comparative analysis, potentially difference-in-differences.<\/td>\n<\/tr>\n<tr>\n<td>Did the trajectory of the outcome change following implementation?<\/td>\n<td>Segmented regression within an interrupted time series design.<\/td>\n<\/tr>\n<tr>\n<td>What explains differences in adoption?<\/td>\n<td>Analysis of implementation data and qualitative interviews.<\/td>\n<\/tr>\n<tr>\n<td>Are outcomes different across patient populations?<\/td>\n<td>Appropriately planned subgroup or interaction analyses.<\/td>\n<\/tr>\n<tr>\n<td>What are the economic consequences?<\/td>\n<td>Incremental resource-use and cost analysis.<\/td>\n<\/tr>\n<\/tbody>\n<\/table><\/div>\n<p>An analysis plan should address relevant baseline differences, clustering, repeated observations, missing data and uncertainty. It should also distinguish primary analyses from exploratory analyses. Exploratory findings can generate useful hypotheses, but should not be presented as though they were prespecified confirmatory findings.<\/p>"}, {"fam": 0, "title": "Addressing missing data", "icon": "puzzle", "html": "<p>Missing data are common in real-world healthcare evaluations. Some missingness may be relatively inconsequential, while other patterns may systematically distort findings. For example, if participants who experience difficulties with an intervention are less likely to complete follow-up surveys, an analysis restricted to survey respondents may overestimate satisfaction.<\/p>\n<p>The evaluation team should investigate:<\/p>\n<ul>\n<li>How much information is missing.<\/li>\n<li>Whether missingness differs across intervention and comparison groups.<\/li>\n<li>Whether missingness is associated with relevant participant characteristics.<\/li>\n<li>Why data are missing.<\/li>\n<li>What assumptions underpin the proposed method of addressing missing data.<\/li>\n<\/ul>\n<p>Missing data should not simply be treated as a reduction in sample size. Their potential implications for bias and interpretation must also be considered.<\/p>"}, {"fam": 0, "title": "Testing the robustness of findings", "icon": "sliders", "html": "<p>Evaluation findings often depend on methodological assumptions and analytical decisions. Sensitivity analysis investigates whether conclusions change when reasonable alternative assumptions or analytical choices are applied. For example:<\/p>\n<div class=\"tw\"><table>\n<thead>\n<tr>\n<th>Primary analytical decision<\/th>\n<th>Possible sensitivity analysis<\/th>\n<\/tr>\n<\/thead>\n<tbody>\n<tr>\n<td>Includes all eligible participants after rollout<\/td>\n<td>Examines sustained users separately, while acknowledging that this addresses a different question and may introduce selection bias.<\/td>\n<\/tr>\n<tr>\n<td>Uses routinely recorded outcome data<\/td>\n<td>Incorporates estimates of relevant activity that routine data do not capture.<\/td>\n<\/tr>\n<tr>\n<td>Includes all implementation periods<\/td>\n<td>Examines periods before and after a substantial change to the intervention.<\/td>\n<\/tr>\n<tr>\n<td>Uses a particular comparison group<\/td>\n<td>Investigates alternative defensible comparison groups.<\/td>\n<\/tr>\n<tr>\n<td>Uses available complete observations<\/td>\n<td>Examines plausible alternative assumptions about missing outcomes.<\/td>\n<\/tr>\n<\/tbody>\n<\/table><\/div>\n<p>Sensitivity analysis helps establish how dependent conclusions are on particular assumptions. It does not automatically remove bias or validate an inappropriate evaluation design.<\/p>"}];
+
+const $ = id => document.getElementById(id);
+const seen = new Set();
+let current = -1;
+
+function renderBoard(){
+  $('board').innerHTML = FAMS.map((f,fi)=>`<section class="fam" style="--c:${f.c}">
+    <div class="fam-h" style="background:${f.c}"><h2>${f.name}</h2></div>
+    <div class="spots">${SECS.map((s,i)=>({s,i})).filter(x=>x.s.fam===fi).map(({s,i})=>`
+      <button class="spot ${seen.has(i)?'seen':''}" data-i="${i}" aria-label="${s.title}${seen.has(i)?' (explored)':''}">
+        <span class="badge">${ICON[s.icon]}<span class="tick" aria-hidden="true">✓</span></span><span class="lbl">${s.title}</span></button>`).join('')}
+    </div></section>`).join('');
+  $('count').textContent = `${seen.size} of ${SECS.length} explored`;
+}
+
+function open(i){
+  current = i; seen.add(i);
+  const s = SECS[i], f = FAMS[s.fam], pnl = $('panel');
+  pnl.style.setProperty('--c', f.c);
+  pnl.innerHTML = `<div class="p-h" style="background:${f.c}">
+      <span class="badge">${ICON[s.icon]}</span>
+      <div><div class="fam-n">${f.name}</div><h3 id="ptitle">${s.title}</h3></div>
+      <button class="close" data-act="close" aria-label="Close">×</button></div>
+    <div class="p-b" tabindex="0">${s.html}</div>`;
+  $('overlay').classList.add('open'); document.body.style.overflow='hidden';
+  pnl.querySelector('.close').focus();
+  renderBoard();
+}
+function close(){
+  $('overlay').classList.remove('open'); document.body.style.overflow='';
+  document.querySelector(`.spot[data-i="${current}"]`)?.focus();
+  current = -1;
+}
+
+$('board').addEventListener('click', e=>{ const s=e.target.closest('.spot'); if(s) open(+s.dataset.i); });
+$('overlay').addEventListener('click', e=>{
+  if(e.target.id==='overlay' || e.target.closest('[data-act="close"]')) close();
+});
+document.addEventListener('keydown', e=>{
+  if(current<0) return;
+  if(e.key==='Escape') close();
+  if(e.key==='Tab'){
+    const f=[...$('panel').querySelectorAll('button, [tabindex="0"]')];
+    if(e.shiftKey && document.activeElement===f[0]){ e.preventDefault(); f[f.length-1].focus(); }
+    else if(!e.shiftKey && document.activeElement===f[f.length-1]){ e.preventDefault(); f[0].focus(); }
+  }
+});
+
+renderBoard();
+}
+</script>
+</body>
+</html>
